@@ -1307,6 +1307,17 @@ class TestNetConnections(LinuxTestCase):
             psutil.net_connections(kind='unix')
             assert m.called
 
+    def test_emulate_unix_path_with_spaces(self):
+        # A process can bind a UNIX socket to a path containing spaces.
+        # The path is the last field of /proc/net/unix, so splitting the
+        # whole line on whitespace used to drop it, see:
+        # https://github.com/giampaolo/psutil/issues/766
+        path = "/tmp/this has spaces.sock"
+        content = "0: 00000003 000 000 0001 03 462170 " + path + "\n"
+        with mock_open_content({"/proc/net/unix": content}):
+            conns = psutil.net_connections(kind='unix')
+        assert path in [c.laddr for c in conns]
+
     @serial
     @requires_cli("ss")
     @retry_on_failure
