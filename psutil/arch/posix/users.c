@@ -36,6 +36,8 @@ teardown() {
 PyObject *
 psutil_users(PyObject *self, PyObject *args) {
     struct utmpx *ut;
+    size_t user_len;
+    size_t tty_len;
     size_t host_len;
     PyObject *py_username = NULL;
     PyObject *py_tty = NULL;
@@ -51,16 +53,18 @@ psutil_users(PyObject *self, PyObject *args) {
         if (ut->ut_type != USER_PROCESS)
             continue;
 
-        py_username = PyUnicode_DecodeFSDefault(ut->ut_user);
+        // utmp fields are not null-terminated when they fill the whole
+        // array.
+        user_len = strnlen(ut->ut_user, sizeof(ut->ut_user));
+        py_username = PyUnicode_DecodeFSDefaultAndSize(ut->ut_user, user_len);
         if (!py_username)
             goto error;
 
-        py_tty = PyUnicode_DecodeFSDefault(ut->ut_line);
+        tty_len = strnlen(ut->ut_line, sizeof(ut->ut_line));
+        py_tty = PyUnicode_DecodeFSDefaultAndSize(ut->ut_line, tty_len);
         if (!py_tty)
             goto error;
 
-        // ut_host might not be null-terminated if the hostname is
-        // very long
         host_len = strnlen(ut->ut_host, sizeof(ut->ut_host));
         py_hostname = PyUnicode_DecodeFSDefaultAndSize(ut->ut_host, host_len);
         if (!py_hostname)
