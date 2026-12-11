@@ -224,7 +224,11 @@ get_proc_data(DWORD pid, enum peb_kind kind, WCHAR **pdata, SIZE_T *psize) {
             goto error;
     }
 
-    buffer = calloc(size + 2, 1);
+    // `size` is a byte count read out of the target's PEB, which it
+    // can patch to an odd value. The buffer is consumed as a WCHAR
+    // string, so allocate whole WCHARs: `size + 2` bytes leaves the
+    // trailing NUL misaligned and wcslen() runs off the end.
+    buffer = calloc(size / sizeof(WCHAR) + 2, sizeof(WCHAR));
     if (buffer == NULL) {
         PyErr_NoMemory();
         goto error;
